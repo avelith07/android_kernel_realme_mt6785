@@ -42,6 +42,7 @@ struct f_hidg {
 	unsigned char			bInterfaceProtocol;
 	unsigned char			protocol;
 	unsigned char			idle;
+	unsigned char 			interval;
 	unsigned short			report_desc_length;
 	char				*report_desc;
 	unsigned short			report_length;
@@ -919,7 +920,7 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 {
 	struct usb_ep		*ep;
 	struct f_hidg		*hidg = func_to_hidg(f);
-	struct usb_string	*us;
+        struct usb_string       *us;
 	int			status;
 
 	/* maybe allocate device-global string IDs, and patch descriptors */
@@ -969,6 +970,14 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 				cpu_to_le16(hidg->report_length);
 	hidg_hs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
 	hidg_fs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
+        if (hidg->interval) {
+                hidg_fs_in_ep_desc.bInterval = hidg->interval;
+                hidg_fs_out_ep_desc.bInterval = hidg->interval;
+                hidg_hs_in_ep_desc.bInterval = hidg->interval;
+                hidg_hs_out_ep_desc.bInterval = hidg->interval;
+                hidg_ss_in_ep_desc.bInterval = hidg->interval;
+                hidg_ss_out_ep_desc.bInterval = hidg->interval;
+        }
 	/*
 	 * We can use hidg_desc struct here but we should not relay
 	 * that its content won't change after returning from this function.
@@ -1106,6 +1115,7 @@ CONFIGFS_ATTR(f_hid_opts_, name)
 F_HID_OPT(subclass, 8, 255);
 F_HID_OPT(protocol, 8, 255);
 F_HID_OPT(no_out_endpoint, 8, 1);
+F_HID_OPT(interval, 8, 16);
 F_HID_OPT(report_length, 16, 65535);
 
 static ssize_t f_hid_opts_report_desc_show(struct config_item *item, char *page)
@@ -1166,6 +1176,7 @@ static struct configfs_attribute *hid_attrs[] = {
 	&f_hid_opts_attr_subclass,
 	&f_hid_opts_attr_protocol,
 	&f_hid_opts_attr_no_out_endpoint,
+	&f_hid_opts_attr_interval,
 	&f_hid_opts_attr_report_length,
 	&f_hid_opts_attr_report_desc,
 	&f_hid_opts_attr_dev,
@@ -1295,6 +1306,7 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
 
 	hidg->bInterfaceSubClass = opts->subclass;
 	hidg->bInterfaceProtocol = opts->protocol;
+	hidg->interval = opts->interval;
 	hidg->report_length = opts->report_length;
 	hidg->report_desc_length = opts->report_desc_length;
 	if (opts->report_desc) {
